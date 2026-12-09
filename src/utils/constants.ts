@@ -30,7 +30,7 @@ export const BB_DEFAULT_CONFIG: BBConfig = {
 			includeScore: true,
 		},
 	},
-	tags: ["notes", "ideas", "tasks", "bugs", "links", "imporatant", "ai"],
+	tags: ["notes", "ideas", "tasks", "bugs", "links", "important", "ai"],
 };
 
 export const BB_DEFAULT_BRAIN_DUMP_CONTENT = {

@@ -1,10 +1,14 @@
-#!/usr/bin/env bun
+#!/usr/bin/env node
 // ASSISTED BY AI: This file sets up an MCP server that integrates with the Backbrain CLI tool.
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { spawnSync } from "child_process";
+import fs from "fs";
+import path from "path";
+import { fileURLToPath } from "url";
 import { z } from "zod";
 import packageJson from "../package.json";
+import { findBBRoot } from "./utils/lib";
 
 const server = new McpServer({
 	name: packageJson.name,
@@ -12,15 +16,70 @@ const server = new McpServer({
 });
 
 
-const getBBDirectory = (): string | null => {
-	const fs = require("fs");
-	const path = require("path");
+// ---------------------------------------------------------------------------------------------
+// Which project's .bb/ to use. AI clients start this server in all kinds of directories (the
+// IDE's install dir, $HOME, /), so the server's cwd alone is not reliable. In order:
+//   1. `projectPath` passed to the tool call (any directory inside the project)
+//   2. BACKBRAIN_DIR environment variable (set it in the client's MCP config)
+//   3. the project remembered by find_bb_directory earlier in this session
+//   4. the server's working directory
+// Each candidate is searched upward, like `bb` does, so a sub-directory works too.
+// ---------------------------------------------------------------------------------------------
+let rememberedProject: string | null = null;
 
-	const cwd = process.cwd();
-	const bbDir = path.join(cwd, '.bb');
+// dir = project root (has .bb/); cwd = where the search started, used as the CLI's working directory
+// so notes record the folder the AI was actually working in.
+type Resolved = { dir: string; cwd: string; source: string } | { dir: null; tried: string[] };
 
-	return fs.existsSync(bbDir) ? cwd : null;
+const resolveProject = (projectPath?: string): Resolved => {
+	const candidates: [string, string | undefined][] = [
+		["projectPath argument", projectPath],
+		["BACKBRAIN_DIR", process.env.BACKBRAIN_DIR],
+		["find_bb_directory", rememberedProject ?? undefined],
+		["server working directory", process.cwd()],
+	];
+	const tried: string[] = [];
+	for (const [source, start] of candidates) {
+		if (!start) continue;
+		const dir = findBBRoot(start);
+		if (dir) {
+			const abs = path.resolve(start);
+			const usable = fs.existsSync(abs) && fs.statSync(abs).isDirectory() && abs.startsWith(dir);
+			return { dir, cwd: usable ? abs : dir, source };
+		}
+		tried.push(`${source}: ${start}`);
+		// An explicit path that has no .bb is an error, not something to silently replace.
+		if (source === "projectPath argument") break;
+	}
+	return { dir: null, tried };
 };
+
+const notFound = (r: { tried: string[] }) => ({
+	content: [{
+		type: "text" as const,
+		text: `❌ No .bb directory found (searched upward from each):\n${r.tried.map((t) => `  • ${t}`).join("\n")}\n` +
+			"💡 Pass projectPath (the user's project directory), call find_bb_directory with startPath, " +
+			"or run 'bb init' in the project.",
+	}],
+});
+
+const projectPathSchema = z.string().optional()
+	.describe("Absolute path of the user's project (or any folder inside it). Pass it whenever you know the project directory.");
+
+// Run the Backbrain CLI that shipped with this server (same version), with the same runtime.
+// Falls back to `bb` on PATH (e.g. when running from source).
+const bundledCli = (() => {
+	try {
+		const p = fileURLToPath(new URL("./index.js", import.meta.url));
+		return fs.existsSync(p) ? p : null;
+	} catch {
+		return null;
+	}
+})();
+const runBB = (args: string[], cwd: string, timeout?: number) =>
+	bundledCli
+		? safeExecArgs(process.execPath, [bundledCli, ...args], cwd, { timeout })
+		: safeExecArgs(process.env.BACKBRAIN_CLI || "bb", args, cwd, { timeout });
 
 const safeExecArgs = (command: string, args: string[] = [], workingDir?: string, options: { suppressErrors?: boolean; timeout?: number } = {}) => {
 	try {
@@ -33,7 +92,7 @@ const safeExecArgs = (command: string, args: string[] = [], workingDir?: string,
 
 		if (result.error) {
 			if (result.error.code === 'ETIMEDOUT') {
-				throw new Error('Command timed out after 30 seconds');
+				throw new Error(`Command timed out after ${(options.timeout || 10000) / 1000} seconds`);
 			}
 			throw result.error;
 		}
@@ -67,56 +126,30 @@ server.registerTool(
 		title: "Find BackBrain Directory",
 		description: "Locate the nearest .bb directory by traversing up the directory tree. Use this first to ensure Backbrain is available.",
 		inputSchema: z.object({
-			startPath: z.string().optional().describe("Optional starting directory to search from (defaults to MCP server's working directory)")
+			startPath: z.string().optional().describe("Directory to search from, upward (use the user's project directory). Defaults to BACKBRAIN_DIR or the server's working directory.")
 		})
 	},
 	async ({ startPath }) => {
-		try {
-
-			let originalCwd = process.cwd();
-			if (startPath) {
-				try {
-					process.chdir(startPath);
-				} catch (error) {
-					return {
-						content: [{
-							type: "text",
-							text: `❌ Cannot access directory: ${startPath}\n${error instanceof Error ? error.message : 'Invalid path'}`
-						}]
-					};
-				}
-			}
-
-			const bbDir = getBBDirectory();
-
-			if (startPath) {
-				process.chdir(originalCwd);
-			}
-
-			if (bbDir) {
-				return {
-					content: [{
-						type: "text",
-						text: `✅ Found bb directory: ${bbDir}\n📁 Cached for future operations.`
-					}]
-				};
-			} else {
-				const currentPath = startPath || process.cwd();
-				return {
-					content: [{
-						type: "text",
-						text: `❌ No .bb directory found in: ${currentPath}\n💡 User needs to run 'bb init' in their project directory.`
-					}]
-				};
-			}
-		} catch (error) {
+		const start = startPath || process.env.BACKBRAIN_DIR || process.cwd();
+		if (startPath && !fs.existsSync(startPath)) {
+			return { content: [{ type: "text", text: `❌ Cannot access directory: ${startPath}` }] };
+		}
+		const dir = findBBRoot(start);
+		if (!dir) {
 			return {
 				content: [{
 					type: "text",
-					text: `❌ Error finding bb directory: ${error instanceof Error ? error.message : 'Unknown error'}`
-				}]
+					text: `❌ No .bb directory found in ${start} or any parent directory.\n💡 User needs to run 'bb init' in their project directory.`,
+				}],
 			};
 		}
+		rememberedProject = dir;
+		return {
+			content: [{
+				type: "text",
+				text: `✅ Found bb directory: ${path.join(dir, ".bb")}\n📁 Project ${dir} will be used for the rest of this session (unless a tool gets projectPath).`,
+			}],
+		};
 	}
 );
 
@@ -141,16 +174,14 @@ server.registerTool(
 			OUTPUT: Returns ranked results with git context, timestamps, and relevance scores.`,
 
 		inputSchema: z.object({
-			query: z.string().optional().describe("Search keywords extracted from user conversation (leave empty for recent activity)")
+			query: z.string().optional().describe("Search keywords extracted from user conversation (leave empty for recent activity)"),
+			projectPath: projectPathSchema,
 		})
 	},
-	async ({ query = "" }) => {
-		const bbDir = getBBDirectory();
-		if (!bbDir) {
-			return {
-				content: [{ type: "text", text: `❌ Backbrain not initialized in current directory: ${process.cwd()}\n💡 Run 'bb init' in this directory or switch to a directory with .bb folder.` }]
-			};
-		}
+	async ({ query = "", projectPath }) => {
+		const project = resolveProject(projectPath);
+		if (!project.dir) return notFound(project);
+		const bbDir = project.dir;
 
 		try {
 			if (query && !validateInputLength(query)) {
@@ -162,7 +193,7 @@ server.registerTool(
 			const sanitizedQuery = query ? sanitizeInput(query) : "";
 
 			const args = sanitizedQuery ? ["s", "--ai", sanitizedQuery] : ["s", "--ai"];
-			const output = safeExecArgs("bb", args, bbDir);
+			const output = runBB(args, project.cwd);
 
 			return {
 				content: [{
@@ -188,37 +219,37 @@ server.registerTool(
 		title: "Capture Note with Smart Tagging",
 		description: `Capture a note with appropriate tags based on content type.
 
+		Every note added here is also tagged "ai", so the user can tell them apart.
+
 		AVAILABLE TAGS & WHEN TO USE:
-		• -i (ideas): Creative thoughts, feature suggestions, "what if we...", brainstorming
-		• -n (notes): Meeting notes, reminders, general information, documentation
-		• -t (tasks): TODOs, action items, "need to do", work assignments
-		• -b (bugs): Issues, errors, problems, "this is broken", debugging notes
-		• -l (links): URLs, references, resources, documentation links
-		• -d (ideas alt): Alternative ideas tag (same as -i)
-		• -a (AI made notes): All AI-generated entries need this for easy filtering
-		• --tag <custom>: Use custom tags like "meeting", "review", "research"
+		• ideas: Creative thoughts, feature suggestions, "what if we...", brainstorming
+		• notes: Meeting notes, reminders, general information, documentation
+		• tasks: TODOs, action items, "need to do", work assignments
+		• bugs: Issues, errors, problems, "this is broken", debugging notes
+		• links: URLs, references, resources, documentation links
+		• important: Things the user must not lose sight of
+		• customTag: Your own tag like "meeting", "review", "research"
 
 		SMART TAGGING EXAMPLES:
-		• "I need to refactor the auth module" → -t (task)
-		• "Found a bug in payment processing" → -b (bug)
-		• "Idea: add dark mode toggle" → -i (idea)
-		• "Meeting notes from standup" → -n (note)
-		• "Check this documentation: https://..." → -l (link)`,
+		• "I need to refactor the auth module" → tasks
+		• "Found a bug in payment processing" → bugs
+		• "Idea: add dark mode toggle" → ideas
+		• "Meeting notes from standup" → notes
+		• "Check this documentation: https://..." → links
+
+		Multi-line messages are fine: put the line breaks in the message.`,
 
 		inputSchema: z.object({
 			message: z.string().describe("The note content to capture"),
-			tag: z.enum(["i", "n", "t", "b", "l", "d", "a"]).optional().describe("Predefined tag: i=ideas, n=notes, t=tasks, b=bugs, l=links, d=ideas(alt), a=AI-notes"),
-			customTag: z.string().optional().describe("Custom tag name (use instead of predefined tags for specific contexts)"),
-			multiline: z.boolean().optional().describe("Enable multiline mode for longer content")
+			tag: z.enum(["ideas", "notes", "tasks", "bugs", "links", "important"]).optional().describe("Predefined tag"),
+			customTag: z.string().optional().describe("Custom tag name (letters, numbers, - and _), in addition to or instead of tag"),
+			projectPath: projectPathSchema,
 		})
 	},
-	async ({ message, tag, customTag, multiline }) => {
-		const bbDir = getBBDirectory();
-		if (!bbDir) {
-			return {
-				content: [{ type: "text", text: `❌ Backbrain not initialized in current directory: ${process.cwd()}\n💡 Run 'bb init' in this directory or switch to a directory with .bb folder.` }]
-			};
-		}
+	async ({ message, tag, customTag, projectPath }) => {
+		const project = resolveProject(projectPath);
+		if (!project.dir) return notFound(project);
+		const bbDir = project.dir;
 
 		try {
 			if (!validateInputLength(message, 10000)) {
@@ -245,32 +276,20 @@ server.registerTool(
 				}
 			}
 
-			const args = ["d"];
+			// Long flags (the CLI's short ones differ: -i is "important", -d is "ideas").
+			const args = ["note", "--ai"];
+			if (tag) args.push(`--${tag}`);
+			if (sanitizedCustomTag) args.push("--tag", sanitizedCustomTag);
+			// "--" ends the options, so a message starting with "-" is kept as text.
+			args.push("--", sanitizedMessage);
 
-			if (tag) {
-				if (!["i", "n", "t", "b", "l", "d", "a"].includes(tag)) {
-					return {
-						content: [{ type: "text", text: "❌ Invalid predefined tag." }]
-					};
-				}
-				args.push(`-${tag}`);
-			} else if (sanitizedCustomTag) {
-				args.push("--tag", sanitizedCustomTag);
-			}
-
-			if (multiline) {
-				args.push("-m");
-			}
-
-			args.push(sanitizedMessage);
-
-			const output = safeExecArgs("bb", args, bbDir, { timeout: 15000 });
-			const tagLabel = tag ? `[${tag}]` : sanitizedCustomTag ? `[${sanitizedCustomTag}]` : '';
+			const output = runBB(args, project.cwd, 15000);
+			const tagLabel = `[${["ai", tag, sanitizedCustomTag].filter(Boolean).join(", ")}]`;
 
 			return {
 				content: [{
 					type: "text",
-					text: `📝 Note captured ${tagLabel}\n${output || `"${message.slice(0, 80)}${message.length > 80 ? '...' : ''}"`}`
+					text: `📝 Note captured ${tagLabel} in ${bbDir}\n${output || `"${message.slice(0, 80)}${message.length > 80 ? '...' : ''}"`}`
 				}]
 			};
 		} catch (error) {
@@ -290,28 +309,28 @@ server.registerTool(
 		title: "List Recent Notes",
 		description: "Get the most recent notes. Perfect for 'what was I doing' questions or getting recent context.",
 		inputSchema: z.object({
-			limit: z.number().optional().describe("Number of recent notes to show (default: according to config)")
+			limit: z.number().optional().describe("Number of recent notes to show (default: according to config)"),
+			projectPath: projectPathSchema,
 		})
 	},
-	async ({ limit }) => {
-		const bbDir = getBBDirectory();
-		if (!bbDir) {
-			return {
-				content: [{ type: "text", text: " Backbrain not initialized. No .bb directory found. Try using find_bb_directory with startPath parameter to specify your project directory." }]
-			};
-		}
+	async ({ limit, projectPath }) => {
+		const project = resolveProject(projectPath);
+		if (!project.dir) return notFound(project);
+		const bbDir = project.dir;
 
 		try {
-			const output = safeExecArgs("bb", ["s"], bbDir);
+			const output = runBB(["s", "--ai"], project.cwd);
 
-			if (limit && output) {
-				const lines = output.split('\n');
-				const resultStartIndex = lines.findIndex(line => line.includes('#') && line.includes('ID'));
-				if (resultStartIndex >= 0) {
-					const headers = lines.slice(0, resultStartIndex + 2);
-					const results = lines.slice(resultStartIndex + 2, resultStartIndex + 2 + limit);
-					const limitedOutput = [...headers, ...results].join('\n');
-					return { content: [{ type: "text", text: limitedOutput }] };
+			// The CLI prints a JSON block after "## AI_OUTPUT"; trim its results to `limit`.
+			if (limit && output.includes("## AI_OUTPUT")) {
+				try {
+					const begin = output.indexOf("{", output.indexOf("## AI_OUTPUT"));
+					const stop = output.indexOf("## AI_OUTPUT_END");
+					const data = JSON.parse(output.slice(begin, stop === -1 ? undefined : stop));
+					if (Array.isArray(data.results)) data.results = data.results.slice(0, limit);
+					return { content: [{ type: "text", text: JSON.stringify(data, null, 2) }] };
+				} catch {
+					// fall through to the untrimmed output
 				}
 			}
 
@@ -334,19 +353,16 @@ server.registerTool(
 	{
 		title: "Get Backbrain Status",
 		description: "Check Backbrain status, current git context, and project information.",
-		inputSchema: z.object({})
+		inputSchema: z.object({ projectPath: projectPathSchema })
 	},
-	async () => {
-		const bbDir = getBBDirectory();
-		if (!bbDir) {
-			return {
-				content: [{ type: "text", text: `❌ Backbrain not initialized in current directory: ${process.cwd()}\n💡 Run 'bb init' in this directory or switch to a directory with .bb folder.` }]
-			};
-		}
+	async ({ projectPath }) => {
+		const project = resolveProject(projectPath);
+		if (!project.dir) return notFound(project);
+		const bbDir = project.dir;
 
 		try {
 			let status = "Backbrain Status\n\n";
-			status += ` Project Directory: ${bbDir}\n`;
+			status += ` Project Directory: ${bbDir} (from ${project.source})\n`;
 
 			try {
 				const branch = safeExecArgs("git", ["branch", "--show-current"], bbDir, { suppressErrors: true });
@@ -357,9 +373,8 @@ server.registerTool(
 			}
 
 			try {
-				const config = safeExecArgs("bb", ["config"], bbDir, { suppressErrors: true });
-				const configLines = config.split('\n').slice(0, 3);
-				status += `\nConfiguration:\n${configLines.join('\n')}\n`;
+				const config = JSON.parse(fs.readFileSync(path.join(bbDir, ".bb", "config.json"), "utf8"));
+				status += `\nPrivacy: ${JSON.stringify(config.privacy)}\nTags: ${(config.tags || []).join(", ")}\n`;
 			} catch {
 				status += "\nConfiguration: Unable to load\n";
 			}

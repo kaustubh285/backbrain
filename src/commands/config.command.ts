@@ -2,11 +2,15 @@ import { BB_CONFIG_PATH } from "../utils";
 import { getConfigFile, getBBPath } from "../utils/lib";
 
 export async function configCommand(data: string[]) {
-	console.log(`Updating key: ${data[0]} to ${data[1]}`);
 	const bbPath = await getBBPath();
 	const fs = await import("fs");
 	const config = await getConfigFile(bbPath);
 
+	if (data.length === 0) {
+		// `bb config` with no arguments: show the current configuration.
+		console.log(JSON.stringify(config, null, 2));
+		return;
+	}
 	if (data.length < 2) {
 		console.log(
 			"Please provide a key and value to update the config. Example: bb config --add-tags notes ideas tasks",
@@ -15,6 +19,7 @@ export async function configCommand(data: string[]) {
 	}
 	const key = data[0];
 	const value = data.slice(1).join(" ");
+	console.log(`Updating key: ${key} to ${value}`);
 	const editableKeys = [
 		"hideWorkingDir",
 		"hideBranchName",

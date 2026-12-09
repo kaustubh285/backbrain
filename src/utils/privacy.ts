@@ -52,7 +52,8 @@ export function getTags(options: BrainDumpOptions, config: BBConfig) {
 		);
 	} else {
 		for (const tag of optionTags) {
-			if (config.tags && config.tags.includes(tag)) {
+			// "imporatant" was the default spelling in configs created before 1.2.1
+			if (config.tags.includes(tag) || (tag === "important" && config.tags.includes("imporatant"))) {
 				tags.push(tag);
 			}
 		}

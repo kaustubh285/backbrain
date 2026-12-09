@@ -17,7 +17,8 @@ export const mcpSetupCommand = async () => {
 };
 
 export const mcpServerCommand = () => {
-	console.log("Starting Backbrain MCP Server...");
+	// stdout is the MCP protocol channel: anything else printed there corrupts it.
+	console.error("Starting Backbrain MCP Server...");
 
 	import("./mcp-server").catch((err) => {
 		console.error("Failed to start MCP server:", err);

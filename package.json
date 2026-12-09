@@ -7,7 +7,7 @@
 		"bb": "./dist/index.js",
 		"backbrain": "./dist/index.js",
 		"flux": "./dist/index.js",
-		"flux-mcp": "./dist/mcp-server.ts"
+		"flux-mcp": "./dist/mcp-server.js"
 	},
 	"files": [
 		"dist/index.js",
