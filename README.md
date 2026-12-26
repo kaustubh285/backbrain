@@ -126,6 +126,16 @@ What this gives you:
 - **Smart captures**: AI can suggest / create notes for important insights.
 - **Context‑aware help**: “What was I doing with auth last week?” actually has an answer.
 
+### Claude Code: one command
+
+```bash
+bb setup claude
+```
+
+This registers the MCP server and adds a hook, so that after a turn with real changes Claude writes a short **what / why / how** note. Later sessions can then find out why something was done. It only asks where a `.bb/` directory exists. Turn it off with `bb setup claude --remove`, or for one session with `BB_DECISION_LOG=off`.
+
+### Other tools
+
 Minimal MCP config:
 
 ```json
@@ -162,6 +172,7 @@ Add it to:
 | `bb search [query...]` | Search notes with smart ranking | `bb search "authentication"` |
 | `bb s [query...]` | Search alias | `bb s "auth"` |
 | `bb u` | Open interactive TUI | `bb u` |
+| `bb setup claude` | Connect Claude Code and log decisions automatically | `bb setup claude` |
 | `bb config [field] [value]` | View or update configuration | `bb config search.resultLimit 20` |
 | `bb reset` | Complete reset (deletes all data) | `bb reset` |
 
