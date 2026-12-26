@@ -95,8 +95,8 @@ Search 2.0 ranks results using:
 
 ### Intelligent Search 2.0
 
-- **Multi‑signal ranking**: fuzzy match (Fuse.js) + recency + git context.
-- **Smart defaults**: recent notes on your current branch and directory float to the top.
+- **Ask in plain words**: matches word by word, ignoring filler words and tolerating word endings and typos.
+- **Smart defaults**: the topic decides the order; recency, current branch and directory settle close calls.
 
 ### Interactive TUI
 
@@ -238,11 +238,7 @@ Backbrain stores its data in a `.bb/` directory at your project root:
 {
   "search": {
     "searchFields": ["message", "branch", "workingDir", "tags"],
-    "resultLimit": 10,
-    "fuseOptions": {
-      "threshold": 0.3,
-      "includeScore": true
-    }
+    "resultLimit": 10
   }
 }
 ```
@@ -284,7 +280,7 @@ Backbrain stores its data in a `.bb/` directory at your project root:
 Backbrain is a personal project built incrementally over time – not generated in one shot.
 
 - Search 2.0 is implemented with a `searchV2Helper` that:
-  - Inverts and weights Fuse.js scores.
+  - Scores each query word (exact, prefix or one typo), weighting rare words more.
   - Uses exponential decay for recency (`e^(-days/7)`).
   - Boosts matches on your current branch / working directory and when you have uncommitted changes.
 - The TUI has been built twice (Ink and then Rezi) to compare performance and ergonomics.
@@ -315,7 +311,6 @@ Built with:
 - **Bun** – fast JS runtime
 - **TypeScript**
 - **Commander.js** – CLI parsing
-- **Fuse.js** – fuzzy search
 - **Rezi** – terminal UI
 - **MCP SDK** – AI assistant integration
 
@@ -330,7 +325,7 @@ src/
 │   └── init.command.ts
 ├── utils/
 │   ├── privacy.ts        # Git integration
-│   ├── fuse.instance.ts  # Search config
+│   ├── search/           # Relevance and ranking
 │   └── lib.ts            # File ops
 ├── mcp-server.ts         # MCP integration
 └── types/                # TypeScript definitions
@@ -342,7 +337,7 @@ src/
 
 ### ✅ Shipped
 
-- Search 2.0 (fuzzy + recency + git context)
+- Search 2.0 (relevance + recency + git context)
 - Interactive TUI with real‑time search
 - MCP integration for AI assistants
 - Custom tag support (`--tag`)
