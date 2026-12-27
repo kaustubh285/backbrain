@@ -89,21 +89,6 @@ export async function createIfNotExists(
 	}
 }
 
-export async function createBrainDumpFileIfNotExists(
-	dateString: string,
-	bbPath?: string,
-) {
-	await createIfNotExists(
-		`${bbPath}${BB_DUMP_PATH}${dateString}.json`,
-		"file",
-		JSON.stringify({
-			bbVersion: packageJson.version,
-			month: dateString,
-			dumps: [],
-		}),
-	);
-}
-
 export async function getConfigFile(bbPath?: string): Promise<BBConfig> {
 	const fs = await import("fs");
 	const configPath = `${bbPath}${BB_CONFIG_PATH}`;
