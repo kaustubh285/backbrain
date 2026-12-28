@@ -1,5 +1,11 @@
 # @dev_desh/flux-cap
 
+## 1.4.1
+
+### Patch Changes
+
+- 1baf1c5: New README with a demo
+
 ## 1.4.0
 
 ### Minor Changes
