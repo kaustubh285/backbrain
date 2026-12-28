@@ -2,7 +2,6 @@ import { editor } from "@inquirer/prompts";
 import { randomUUID } from "crypto";
 import type { BrainDump, BrainDumpOptions, BBConfig } from "../types";
 import {
-	createBrainDumpFileIfNotExists,
 	getConfigFile,
 	getCurrentBranch,
 	getBBPath,
@@ -11,7 +10,9 @@ import {
 	getTags,
 	getWorkingDir,
 } from "../utils/";
-import { BB_DUMP_PATH, BB_CONFIG_PATH } from "../utils/constants";
+import { BB_DUMP_PATH } from "../utils/constants";
+import { updateJsonFile } from "../utils/store";
+import packageJson from "../../package.json";
 
 export async function handleBrainDump(
 	message: string[],
@@ -59,12 +60,9 @@ export async function brainDumpAddCommand(
 	options: BrainDumpOptions,
 ) {
 	const bbPath = await getBBPath();
-	const fs = await import("fs");
-
 	console.log("Creating note...");
 
 	const monthString = getMonthString();
-	await createBrainDumpFileIfNotExists(monthString, bbPath);
 
 	const config = await getConfigFile(bbPath);
 	const workingDir = await getWorkingDir(config);
@@ -82,18 +80,12 @@ export async function brainDumpAddCommand(
 		tags,
 	};
 
-	const data: { dumps: BrainDump[] } = JSON.parse(
-		fs.readFileSync(
-			`${bbPath}${BB_DUMP_PATH}/${monthString}.json`,
-			"utf8",
-		),
-	);
-
-	config.sorted ? data.dumps.unshift(newDump) : data.dumps.push(newDump);
-
-	fs.writeFileSync(
-		`${bbPath}${BB_DUMP_PATH}/${monthString}.json`,
-		JSON.stringify(data, null, 2),
+	updateJsonFile<{ bbVersion: string; month: string; dumps: BrainDump[] }>(
+		`${bbPath}${BB_DUMP_PATH}${monthString}.json`,
+		{ bbVersion: packageJson.version, month: monthString, dumps: [] },
+		(data) => {
+			config.sorted ? data.dumps.unshift(newDump) : data.dumps.push(newDump);
+		},
 	);
 
 	const displayMessage =

@@ -37,6 +37,9 @@ export type BrainDumpOptions = {
 	notes?: boolean;
 	ideas?: boolean;
 	tasks?: boolean;
+	important?: boolean;
+	bugs?: boolean;
+	links?: boolean;
 	tag?: string;
 	ai?: boolean;
 };

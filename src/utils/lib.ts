@@ -4,21 +4,29 @@ import path from "path";
 import type { BBConfig } from "../types";
 import { BB_DUMP_PATH, BB_CONFIG_PATH } from "./constants";
 import packageJson from "../../package.json";
-export async function getBBPath() {
-	const cwd = process.cwd();
-
-	const fullPath = cwd.split(path.sep);
+/**
+ * Walk up from `start` to the filesystem root and return the first directory that
+ * contains a `.bb/` folder (the project root), or null. Shared by the CLI and the MCP server.
+ */
+export function findBBRoot(start: string): string | null {
+	let dir = path.resolve(start);
 	while (true) {
-		const parentPath = fullPath.join(path.sep) + "/.bb";
-		if (fs.existsSync(parentPath)) {
-			return parentPath.split(".bb")[0];
-			break;
+		const candidate = path.join(dir, ".bb");
+		try {
+			if (fs.statSync(candidate).isDirectory()) return dir;
+		} catch {
+			// not here, keep walking up
 		}
-		fullPath.pop();
-		if (fullPath.length === 0) {
-			break;
-		}
+		const parent = path.dirname(dir);
+		if (parent === dir) return null;
+		dir = parent;
 	}
+}
+
+/** Project root with a trailing separator (callers append ".bb/..."). Exits if none is found. */
+export async function getBBPath() {
+	const root = findBBRoot(process.cwd());
+	if (root) return root.endsWith(path.sep) ? root : root + path.sep;
 	console.error(
 		"No .bb directory found in the current or parent directories. Please run 'bb init' or 'backbrain init' to initialize.",
 	);
@@ -79,21 +87,6 @@ export async function createIfNotExists(
 		// console.error(`Error creating directory ${folderPath}:`, error);
 		throw error;
 	}
-}
-
-export async function createBrainDumpFileIfNotExists(
-	dateString: string,
-	bbPath?: string,
-) {
-	await createIfNotExists(
-		`${bbPath}${BB_DUMP_PATH}${dateString}.json`,
-		"file",
-		JSON.stringify({
-			bbVersion: packageJson.version,
-			month: dateString,
-			dumps: [],
-		}),
-	);
 }
 
 export async function getConfigFile(bbPath?: string): Promise<BBConfig> {

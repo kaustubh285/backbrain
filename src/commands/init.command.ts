@@ -75,25 +75,21 @@ export async function initBBCommand(options: { yes?: boolean }) {
 
 	try {
 		// NON-CRITICAL SECTION
-		// If a git repo, add it to gitignore
-		if (fs.existsSync(".git/")) {
-			console.log("Git repository detected.");
-		} else {
-			console.log("Not a git repository. Skipping git integration.");
-		}
-
-		if (fs.existsSync(".gitignore")) {
-			console.log("Gitignore file exists");
-			const gitignoreContent = fs.readFileSync(".gitignore", "utf8");
-
-			if (gitignoreContent.includes(BB_FOLDER_PATH)) {
+		// Only inside a git repository: make sure .bb/ is ignored (once).
+		if (!fs.existsSync(".git")) {
+			console.log("Not a git repository. Skipping .gitignore.");
+		} else if (fs.existsSync(".gitignore")) {
+			const content = fs.readFileSync(".gitignore", "utf8");
+			const lines = content.split(/\r?\n/).map((l) => l.trim());
+			if (lines.some((l) => [".bb", ".bb/", "/.bb", "/.bb/"].includes(l))) {
 				console.log(".bb is already in .gitignore");
 			} else {
-				fs.appendFileSync(".gitignore", `\n${BB_FOLDER_PATH}`);
+				fs.appendFileSync(".gitignore", `${content === "" || content.endsWith("\n") ? "" : "\n"}${BB_FOLDER_PATH}\n`);
+				console.log("Added .bb/ to .gitignore");
 			}
 		} else {
-			fs.writeFileSync(".gitignore", ".bb");
-			console.log("Created .gitignore file.");
+			fs.writeFileSync(".gitignore", `${BB_FOLDER_PATH}\n`);
+			console.log("Created .gitignore with .bb/");
 		}
 	} catch (error) {
 		console.error(

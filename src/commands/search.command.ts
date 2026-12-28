@@ -1,5 +1,4 @@
 import fs from "fs";
-import Fuse from "fuse.js";
 import type { BrainDump } from "../types";
 import {
 	displaySearchResults,
@@ -10,8 +9,8 @@ import {
 	getMonthString,
 	searchResultFormat,
 } from "../utils";
-import { createFuseInstance } from "../utils/fuse.instance";
 import { searchV2Helper } from "@/utils/search/helper";
+import { rankByRelevance } from "@/utils/search/rank";
 
 export async function searchBrainDumpCommand(
 	query: string[],
@@ -36,36 +35,16 @@ export async function searchBrainDumpCommand(
 	}> = [];
 	const allFilePaths = specificListOfFiles ? specificListOfFiles : await getAllBrainDumpFilePaths(bbPath);
 
-	if (combinedQuery) {
-		for await (const filePath of allFilePaths) {
-			const fileData: { dumps: BrainDump[] } = JSON.parse(
-				fs.readFileSync(filePath, "utf8"),
-			);
-			const fuse = createFuseInstance(fileData.dumps, config);
-			const results = fuse.search(combinedQuery);
-			searchResults.push(...await searchV2Helper(config, results));
-		}
-	} else {
-		for await (const filePath of allFilePaths) {
-			const fileData: { dumps: BrainDump[] } = JSON.parse(
-				fs.readFileSync(filePath, "utf8"),
-			);
-			const recentDumps = fileData.dumps
-				.filter((dump) => dump && dump.message && dump.message.trim() !== "")
-				.map((dump) => ({
-					item: dump,
-					scores: {
-						fuzzyMatch: 0,
-						recency: 0,
-						gitContext: 0,
-						tagMatch: 0,
-						final: 0,
-					},
-					timestamp: new Date(dump.timestamp).getTime(),
-				}));
-			searchResults.push(...await searchV2Helper(config, recentDumps));
-		}
-	}
+	// All files are read before ranking: how rare a word is depends on every note.
+	const dumps: BrainDump[] = allFilePaths.flatMap(
+		(filePath) => (JSON.parse(fs.readFileSync(filePath, "utf8")) as { dumps: BrainDump[] }).dumps,
+	);
+	const candidates = combinedQuery
+		? rankByRelevance(dumps, combinedQuery, config.search.searchFields)
+		: dumps
+			.filter((dump) => dump?.message?.trim())
+			.map((item) => ({ item, relevance: 0 }));
+	searchResults.push(...await searchV2Helper(config, candidates));
 
 	const resultLimit = searchResultLimit ? searchResultLimit : config?.search?.resultLimit || (combinedQuery ? 10 : 5);
 

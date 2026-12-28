@@ -3,7 +3,7 @@ import { getCurrentBranch, getGitUncommittedChanges, getWorkingDir } from "../pr
 
 export const searchV2Helper = async (config: BBConfig, searchResults: {
 	item: BrainDump;
-	score?: number;
+	relevance: number;
 }[]) => {
 	// Need to check if user's config allows branch name, working dir, uncommitted changes
 	// SEVERELY Affects score!!
@@ -12,11 +12,7 @@ export const searchV2Helper = async (config: BBConfig, searchResults: {
 	const currentWorkingDir = await getWorkingDir(config);
 	const currentHasUncommitted = getGitUncommittedChanges(config);
 
-	return searchResults.map(({ item, score }) => {
-		// fuzzy would be opposite score
-		// fuzzy: low-> goood , high bad
-		const fuseScore = 1 - (score || 0);
-
+	return searchResults.map(({ item, relevance }) => {
 		const now = new Date();
 		const itemDate = new Date(item.timestamp);
 		const daysSince = (now.getTime() - itemDate.getTime()) / (1000 * 60 * 60 * 24);
@@ -37,36 +33,17 @@ export const searchV2Helper = async (config: BBConfig, searchResults: {
 			gitContextScore += 0.3;
 		}
 
-		const tagMatchScore = 0;
-
-		const fuzzyBoost = fuseScore > 0.8 ? 1.3 : 1.0;
-
-		const gitBoost = currentHasUncommitted && item.hasUncommittedChanges ? 1.2 : 1.0;
-
-
-		const weights = {
-			fuzzyMatch: 2.0 * fuzzyBoost,
-			recency: 1.0,
-			gitContext: 1.5 * gitBoost,
-			tagMatch: 1.2
-		};
-
-		const totalWeight = Object.values(weights).reduce((sum, weight) => sum + weight, 0);
-
-		const finalScore = (
-			fuseScore * weights.fuzzyMatch +
-			recencyScore * weights.recency +
-			gitContextScore * weights.gitContext +
-			tagMatchScore * weights.tagMatch
-		) / totalWeight;
+		// What the note is about decides the order; recency and git context settle close calls.
+		const finalScore =
+			0.8 * relevance + 0.1 * recencyScore + 0.1 * Math.min(gitContextScore / 1.8, 1);
 
 		return {
 			item,
 			scores: {
-				fuzzyMatch: fuseScore,
+				fuzzyMatch: relevance,
 				recency: recencyScore,
 				gitContext: gitContextScore,
-				tagMatch: tagMatchScore,
+				tagMatch: 0,
 				final: finalScore
 			},
 			finalScore
