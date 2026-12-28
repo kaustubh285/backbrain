@@ -44,14 +44,15 @@ describe("settings", () => {
 		hooks: { Stop: [mine, { hooks: [{ type: "command", command: "~/x/backbrain-decision-log.sh" }] }] },
 	};
 
-	test("adds one hook, replacing the old script, and keeps the rest", () => {
-		const twice = withBackbrain(withBackbrain(before, "bb hook claude-stop"), "bb hook claude-stop");
+	test("adds each hook once, replacing the old script, and keeps the rest", () => {
+		const twice = withBackbrain(withBackbrain(before, "bb"), "bb");
 		expect(twice.theme).toBe("dark");
 		expect(twice.hooks?.Stop?.map((g) => g.hooks?.[0]?.command)).toEqual(["say done", "bb hook claude-stop"]);
+		expect(twice.hooks?.SessionStart?.map((g) => g.hooks?.[0]?.command)).toEqual(["bb hook claude-session-start"]);
 		expect(twice.permissions?.allow).toEqual(["mcp__backbrain__add_note"]);
 	});
 	test("remove leaves only what was not ours", () => {
-		const after = withBackbrain(withBackbrain({}, "bb hook claude-stop"), null);
+		const after = withBackbrain(withBackbrain({}, "bb"), null);
 		expect(after.hooks).toBeUndefined();
 		expect(withBackbrain(before, null).hooks?.Stop).toEqual([mine]);
 	});

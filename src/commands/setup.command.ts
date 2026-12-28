@@ -6,29 +6,41 @@ import { findBBRoot } from "../utils/lib";
 
 const PERMISSION = "mcp__backbrain__add_note";
 // Also matches the shell script this replaces, so nobody ends up with two hooks.
-const OURS = /hook claude-stop|backbrain-decision-log/;
+const OURS = /hook claude-(stop|session-start)|backbrain-decision-log/;
 
 type HookGroup = { matcher?: string; hooks?: { type: string; command: string; timeout?: number }[] };
 export type ClaudeSettings = {
 	permissions?: { allow?: string[]; [key: string]: unknown };
-	hooks?: { Stop?: HookGroup[]; [key: string]: unknown };
+	hooks?: { Stop?: HookGroup[]; SessionStart?: HookGroup[]; [key: string]: unknown };
 	[key: string]: unknown;
 };
 
-/** Returns new settings with the Backbrain hook added (command) or removed (null). Keeps everything else. */
-export function withBackbrain(settings: ClaudeSettings, command: string | null): ClaudeSettings {
-	const next: ClaudeSettings = structuredClone(settings);
-	const stop = (next.hooks?.Stop ?? [])
-		.map((group) => ({ ...group, hooks: (group.hooks ?? []).filter((h) => !OURS.test(h.command ?? "")) }))
-		.filter((group) => group.hooks.length);
-	if (command) stop.push({ hooks: [{ type: "command", command, timeout: 15 }] });
+const EVENTS = [
+	// Not on "resume": that session still has its context.
+	{ event: "SessionStart", name: "claude-session-start", matcher: "startup|clear|compact" },
+	{ event: "Stop", name: "claude-stop", matcher: undefined },
+] as const;
 
-	next.hooks = { ...next.hooks, Stop: stop };
-	if (!stop.length) delete next.hooks.Stop;
+/** Returns new settings with the Backbrain hooks added (cli) or removed (null). Keeps everything else. */
+export function withBackbrain(settings: ClaudeSettings, cli: string | null): ClaudeSettings {
+	const next: ClaudeSettings = structuredClone(settings);
+	next.hooks = { ...next.hooks };
+
+	for (const { event, name, matcher } of EVENTS) {
+		const groups = (next.hooks[event] ?? [])
+			.map((group) => ({ ...group, hooks: (group.hooks ?? []).filter((h) => !OURS.test(h.command ?? "")) }))
+			.filter((group) => group.hooks.length);
+		if (cli) {
+			const hooks = [{ type: "command", command: `${cli} hook ${name}`, timeout: 15 }];
+			groups.push(matcher ? { matcher, hooks } : { hooks });
+		}
+		if (groups.length) next.hooks[event] = groups;
+		else delete next.hooks[event];
+	}
 	if (!Object.keys(next.hooks).length) delete next.hooks;
 
 	const allow = (next.permissions?.allow ?? []).filter((p) => p !== PERMISSION);
-	if (command) allow.push(PERMISSION);
+	if (cli) allow.push(PERMISSION);
 	if (allow.length || next.permissions?.allow) next.permissions = { ...next.permissions, allow };
 	return next;
 }
@@ -57,10 +69,10 @@ export function setupClaudeCommand(options: { remove?: boolean }) {
 	}
 
 	const cli = cliCommand();
-	const hook = [...(cli.length > 1 ? cli.map(quote) : cli), "hook", "claude-stop"].join(" ");
+	const shellCli = (cli.length > 1 ? cli.map(quote) : cli).join(" ");
 	fs.mkdirSync(dir, { recursive: true });
-	fs.writeFileSync(file, `${JSON.stringify(withBackbrain(settings, options.remove ? null : hook), null, 2)}\n`);
-	console.log(`${options.remove ? "Removed decision logging from" : "Added decision logging to"} ${file}`);
+	fs.writeFileSync(file, `${JSON.stringify(withBackbrain(settings, options.remove ? null : shellCli), null, 2)}\n`);
+	console.log(`${options.remove ? "Removed Backbrain hooks from" : "Added Backbrain hooks (recall and decision log) to"} ${file}`);
 
 	const claude = (args: string[]) => spawnSync("claude", args, { stdio: "ignore" });
 	if (options.remove) {

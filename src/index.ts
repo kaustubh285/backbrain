@@ -5,6 +5,7 @@ import { configCommand } from "./commands/config.command";
 import { brainDumpAddCommand, handleBrainDump } from "./commands/dump.command";
 import { helpOption } from "./commands/flux.option";
 import { claudeStopHookCommand } from "./commands/hook.command";
+import { claudeSessionStartHookCommand } from "./commands/recall.command";
 import { setupClaudeCommand } from "./commands/setup.command";
 import { initBBCommand, resetBBCommand } from "./commands/init.command";
 import { searchBrainDumpCommand } from "./commands/search.command";
@@ -116,14 +117,12 @@ program
 const setup = program.command("setup").description("Connect Backbrain to an AI assistant");
 setup
 	.command("claude")
-	.description("Claude Code: register the MCP server and log decisions automatically")
-	.option("--remove", "Turn automatic decision logging off again")
+	.description("Claude Code: register the MCP server, recall notes and log decisions automatically")
+	.option("--remove", "Turn the automatic hooks off again")
 	.action(setupClaudeCommand);
 
-program
-	.command("hook")
-	.description("Hooks run by AI assistants (used internally)")
-	.command("claude-stop")
-	.action(claudeStopHookCommand);
+const hook = program.command("hook").description("Hooks run by AI assistants (used internally)");
+hook.command("claude-stop").action(claudeStopHookCommand);
+hook.command("claude-session-start").action(claudeSessionStartHookCommand);
 
 program.parse(process.argv);
