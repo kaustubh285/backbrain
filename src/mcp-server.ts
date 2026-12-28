@@ -60,7 +60,7 @@ const notFound = (r: { tried: string[] }) => ({
 		type: "text" as const,
 		text: `❌ No .bb directory found (searched upward from each):\n${r.tried.map((t) => `  • ${t}`).join("\n")}\n` +
 			"💡 Pass projectPath (the user's project directory), call find_bb_directory with startPath, " +
-			"or run 'bb init' in the project.",
+			"or run 'bb setup' in the project.",
 	}],
 });
 
@@ -140,7 +140,7 @@ server.registerTool(
 			return {
 				content: [{
 					type: "text",
-					text: `❌ No .bb directory found in ${start} or any parent directory.\n💡 User needs to run 'bb init' in their project directory.`,
+					text: `❌ No .bb directory found in ${start} or any parent directory.\n💡 User needs to run 'bb setup' in their project directory.`,
 				}],
 			};
 		}

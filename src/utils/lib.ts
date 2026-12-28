@@ -28,7 +28,7 @@ export async function getBBPath() {
 	const root = findBBRoot(process.cwd());
 	if (root) return root.endsWith(path.sep) ? root : root + path.sep;
 	console.error(
-		"No .bb directory found in the current or parent directories. Please run 'bb init' or 'backbrain init' to initialize.",
+		"No .bb directory found in the current or parent directories. Run 'bb setup' first.",
 	);
 	process.exit(1);
 }

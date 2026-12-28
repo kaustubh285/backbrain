@@ -63,7 +63,7 @@ export function untrustedWarning(input: HookInput, env: Record<string, string | 
 	if (env.BB_RECALL === "off") return null;
 	const root = findBBRoot(env.BACKBRAIN_DIR || input.cwd || process.cwd());
 	if (!root || isTrusted(root, env)) return null;
-	return `Backbrain: notes in ${printable(root)} are not trusted, so they were not loaded. If they are yours, run 'bb trust' there.`;
+	return `Backbrain: notes in ${printable(root)} are not trusted, so they were not loaded. If they are yours, run 'bb setup' there.`;
 }
 
 export function claudeSessionStartHookCommand() {

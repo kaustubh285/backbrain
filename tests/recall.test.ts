@@ -56,7 +56,7 @@ test("notes that arrived with a repository are not loaded until trusted", () => 
 
 	// Its own .bb wins over the trusted one above it, and is not trusted.
 	expect(recall("cloned")).toBeNull();
-	expect(untrustedWarning({ cwd: repo }, config)).toContain("bb trust");
+	expect(untrustedWarning({ cwd: repo }, config)).toContain("bb setup");
 	setTrust(repo, true, config);
 	expect(recall("cloned")).toContain("planted text");
 	setTrust(repo, false, config);
