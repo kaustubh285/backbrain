@@ -20,6 +20,7 @@ def record():
     work = Path(tempfile.mkdtemp()) / "shop"
     work.mkdir()
     env = {k: v for k, v in os.environ.items() if not k.startswith(("BB_", "BACKBRAIN_"))}
+    env["BB_CONFIG_DIR"] = str(work.parent / "config")
     run = lambda *a: subprocess.run(a, cwd=work, env=env, check=True, capture_output=True,
                                     text=True, stdin=subprocess.DEVNULL, timeout=240).stdout
     run("git", "init", "-q")

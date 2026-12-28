@@ -1,5 +1,6 @@
 import fs from "fs";
 import inquirer from "inquirer";
+import path from "path";
 import { createIfNotExists, getBBPath } from "../utils/";
 import {
 	BB_DUMP_PATH,
@@ -8,8 +9,12 @@ import {
 	BB_FOLDER_PATH,
 	BB_SESSION_PATH,
 } from "../utils/constants";
+import { protectMemory, setTrust } from "../utils/safety";
 
 export async function initBBCommand(options: { yes?: boolean }) {
+
+	// A .bb that was already here may have come with the project: it is not trusted by running init.
+	const isNew = !fs.existsSync(BB_FOLDER_PATH);
 
 	// CRITICAL SECTION
 	try {
@@ -64,6 +69,10 @@ export async function initBBCommand(options: { yes?: boolean }) {
 			"file",
 			JSON.stringify(config, null, 4),
 		);
+
+		protectMemory(process.cwd());
+		if (isNew) setTrust(process.cwd(), true);
+		else console.log("This folder already had notes. If they are yours, run 'bb trust'.");
 
 		console.log(
 			"If you want to customize your configuration, you can edit the config.json file located in the .flux directory.",
@@ -125,6 +134,7 @@ export const resetBBCommand = async () => {
 	try {
 		if (fs.existsSync(bbPath)) {
 			fs.rmSync(bbPath, { recursive: true, force: true });
+			setTrust(path.dirname(path.resolve(bbPath)), false);
 			console.log("Removed .bb directory and all its contents.");
 		} else {
 			console.log("Backbrain is not initialized in this repository.");

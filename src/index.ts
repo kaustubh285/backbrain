@@ -12,6 +12,7 @@ import { searchBrainDumpCommand } from "./commands/search.command";
 import { getBBPath } from "./utils";
 import { searchV2Command } from "./commands/search.v2.command";
 import { tuiCommandRezi } from "./commands/ui.command";
+import { trustCommand } from "./commands/trust.command";
 import { mcpServerCommand, mcpSetupCommand } from "./mcp-config";
 const program = new Command();
 
@@ -113,6 +114,12 @@ program
 	.alias("ui")
 	.description("Open interactive search TUI built using rezi")
 	.action(tuiCommandRezi);
+
+program
+	.command("trust")
+	.description("Mark the notes in this folder as yours, so they are recalled automatically")
+	.option("--remove", "Stop trusting this folder")
+	.action(trustCommand);
 
 const setup = program.command("setup").description("Connect Backbrain to an AI assistant");
 setup

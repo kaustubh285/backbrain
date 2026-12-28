@@ -29,7 +29,7 @@ Restart Claude Code and work as usual.
 - **Recall:** a new session starts with the five latest notes about the project.
 - **Decision log:** after a turn with real changes, Claude writes a what / why / how note.
 
-Both hooks only act where a `.bb/` directory exists.
+Both hooks only act in folders you trust. `bb init` trusts the folder it creates; for a `.bb/` that already existed, run `bb trust` there.
 
 | To | Do this |
 |---|---|
@@ -51,15 +51,16 @@ bb s why did we drop redis                # ask in plain words
 | `bb note <message>` | Save a note. Tags: `-n` note, `-d` idea, `-t` task, `-b` bug, `-l` link, `-i` important, `--tag <name>` |
 | `bb note -m` | Write a longer note in your editor |
 | `bb s <question>` | Search. The topic counts most; recency, branch and folder settle close calls |
+| `bb trust` | Mark existing notes as yours (`--remove` to undo) |
 | `bb config` | Show or change settings |
 | `bb setup claude` | Connect Claude Code |
 | `bb reset` | Delete all notes and sessions |
 
 ## Where your notes live
 
-In `.bb/dumps/`, one JSON file per month. There is no server or account, and `bb init` adds `.bb/` to `.gitignore` in a git repository.
+In `.bb/dumps/`, one JSON file per month. There is no server or account. `.bb/` is readable only by you and ignored by git; to commit your notes, empty `.bb/.gitignore`.
 
-Backbrain itself sends nothing anywhere. Notes that an AI assistant recalls or searches become part of its conversation, and so go to that assistant's provider. Because recall reads any `.bb/` it finds, be careful with one that came with someone else's repository.
+Backbrain itself sends nothing anywhere. Notes that an AI assistant recalls or searches become part of its conversation, and so go to that assistant's provider. Only trust a folder whose notes you, or people you trust, wrote.
 
 ## Other AI tools
 

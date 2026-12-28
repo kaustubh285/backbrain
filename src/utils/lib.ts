@@ -1,9 +1,9 @@
-import { execSync } from "child_process";
 import fs from "fs";
 import path from "path";
 import type { BBConfig } from "../types";
 import { BB_DUMP_PATH, BB_CONFIG_PATH } from "./constants";
 import packageJson from "../../package.json";
+import { isPlainFile } from "./safety";
 /**
  * Walk up from `start` to the filesystem root and return the first directory that
  * contains a `.bb/` folder (the project root), or null. Shared by the CLI and the MCP server.
@@ -104,7 +104,8 @@ export async function getAllBrainDumpFilePaths(
 	const files = fs.readdirSync(bbPath + BB_DUMP_PATH);
 	return files
 		.filter((file) => file.endsWith(".json"))
-		.map((file) => path.join(bbPath + BB_DUMP_PATH, file));
+		.map((file) => path.join(bbPath + BB_DUMP_PATH, file))
+		.filter(isPlainFile);
 }
 
 export async function init() {

@@ -12,6 +12,7 @@ import {
 } from "../utils/";
 import { BB_DUMP_PATH } from "../utils/constants";
 import { updateJsonFile } from "../utils/store";
+import { protectMemory } from "../utils/safety";
 import packageJson from "../../package.json";
 
 export async function handleBrainDump(
@@ -80,6 +81,7 @@ export async function brainDumpAddCommand(
 		tags,
 	};
 
+	protectMemory(bbPath);
 	updateJsonFile<{ bbVersion: string; month: string; dumps: BrainDump[] }>(
 		`${bbPath}${BB_DUMP_PATH}${monthString}.json`,
 		{ bbVersion: packageJson.version, month: monthString, dumps: [] },

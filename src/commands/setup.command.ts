@@ -3,6 +3,7 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 import { findBBRoot } from "../utils/lib";
+import { isTrusted, printable } from "../utils/safety";
 
 const PERMISSION = "mcp__backbrain__add_note";
 // Also matches the shell script this replaces, so nobody ends up with two hooks.
@@ -84,7 +85,11 @@ export function setupClaudeCommand(options: { remove?: boolean }) {
 	else if (claude(add).status === 0) console.log("Registered the 'backbrain' MCP server.");
 	else console.log(`Could not register the MCP server. Run:\n  claude ${add.join(" ")}`);
 
-	if (!findBBRoot(process.cwd())) {
+	const root = findBBRoot(process.cwd());
+	if (root && !isTrusted(root)) {
+		console.log(`Notes in ${printable(root)} are not trusted yet. If they are yours, run 'bb trust'.`);
+	}
+	if (!root) {
 		console.log("No .bb directory here yet. Run 'bb init' in your project (or a folder above your projects).");
 	}
 	console.log("Restart Claude Code to pick up the changes.");

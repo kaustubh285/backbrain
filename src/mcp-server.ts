@@ -9,6 +9,7 @@ import { fileURLToPath } from "url";
 import { z } from "zod";
 import packageJson from "../package.json";
 import { findBBRoot } from "./utils/lib";
+import { printable } from "./utils/safety";
 
 const server = new McpServer({
 	name: packageJson.name,
@@ -192,7 +193,7 @@ server.registerTool(
 
 			const sanitizedQuery = query ? sanitizeInput(query) : "";
 
-			const args = sanitizedQuery ? ["s", "--ai", sanitizedQuery] : ["s", "--ai"];
+			const args = sanitizedQuery ? ["s", "--ai", "--", sanitizedQuery] : ["s", "--ai"];
 			const output = runBB(args, project.cwd);
 
 			return {
@@ -365,7 +366,7 @@ server.registerTool(
 			status += ` Project Directory: ${bbDir} (from ${project.source})\n`;
 
 			try {
-				const branch = safeExecArgs("git", ["branch", "--show-current"], bbDir, { suppressErrors: true });
+				const branch = safeExecArgs("git", ["-c", "core.fsmonitor=false", "branch", "--show-current"], bbDir, { suppressErrors: true });
 
 				status += `Git Branch: ${branch || "Not in git repo"}\n`;
 			} catch {
@@ -380,7 +381,7 @@ server.registerTool(
 			}
 
 			return {
-				content: [{ type: "text", text: status }]
+				content: [{ type: "text", text: printable(status) }]
 			};
 		} catch (error) {
 			return {

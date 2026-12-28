@@ -33,10 +33,15 @@ export function updateJsonFile<T>(filePath: string, initial: T, change: (data: T
 	const tempPath = `${filePath}.${process.pid}.tmp`;
 	lock(lockPath);
 	try {
+		if (fs.lstatSync(filePath, { throwIfNoEntry: false })?.isSymbolicLink()) {
+			throw new Error(`Refusing to write through a symlink: ${filePath}`);
+		}
 		const text = fs.existsSync(filePath) ? fs.readFileSync(filePath, "utf8") : "";
 		const data: T = text ? JSON.parse(text) : structuredClone(initial);
 		change(data);
-		fs.writeFileSync(tempPath, JSON.stringify(data, null, 2));
+		// Owner-only, and "wx" so a file planted under this name is never written through.
+		fs.rmSync(tempPath, { force: true });
+		fs.writeFileSync(tempPath, JSON.stringify(data, null, 2), { mode: 0o600, flag: "wx" });
 		fs.renameSync(tempPath, filePath);
 	} finally {
 		fs.rmSync(tempPath, { force: true });

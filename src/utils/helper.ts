@@ -1,5 +1,6 @@
 import { brainDumpAddCommand } from "../commands/dump.command";
 import type { BrainDump, SearchResult } from "../types";
+import { printable } from "./safety";
 
 export function getMonthString(): string {
 	const currentDate = new Date();
@@ -73,7 +74,7 @@ export function displaySearchResults(
 		return;
 	}
 
-	const queryText = query ? ` matching "${query}"` : "";
+	const queryText = query ? ` matching "${printable(query)}"` : "";
 	console.log(
 		`\n Found ${results.length} brain dump${results.length === 1 ? "" : "s"}${queryText}\n`,
 	);
@@ -93,7 +94,7 @@ export function displaySearchResults(
 	results.forEach((result, index) => {
 		const dump = result.item;
 		const score = result.scores?.final?.toFixed(2) || "0.00";
-		const shortId = dump.id.substring(0, 8);
+		const shortId = printable(dump.id).substring(0, 8);
 		const timeAgo = getTimeAgo(new Date(dump.timestamp));
 
 		const indexStr = `${index + 1}.`.padEnd(indexWidth);
@@ -101,7 +102,7 @@ export function displaySearchResults(
 		const scoreStr = `\x1b[90m[${score}]\x1b[0m`.padEnd(scoreWidth + 9);
 		const timeStr = `\x1b[90m${timeAgo}\x1b[0m`.padEnd(timeWidth + 9);
 
-		const lines = dump.message
+		const lines = printable(dump.message)
 			.split("\n")
 			.map((l) => l.trim())
 			.filter((l) => l.length > 0);
@@ -122,18 +123,18 @@ export function displaySearchResults(
 		const allTags = [...contextTags, ...(dump?.tags || [])];
 
 		if (allTags.length > 0) {
-			const tagsLine = `[${allTags.join(", ")}]`;
+			const tagsLine = `[${printable(allTags.join(", "))}]`;
 			console.log(`${messageIndent}\x1b[36m${tagsLine}\x1b[0m`);
 		}
 
 		if (dump.branch && dump.branch !== "main") {
-			const gitInfo = `${dump.branch}${dump.hasUncommittedChanges ? " (uncommitted)" : ""}`;
+			const gitInfo = `${printable(dump.branch)}${dump.hasUncommittedChanges ? " (uncommitted)" : ""}`;
 			console.log(`${messageIndent}\x1b[33m${gitInfo}\x1b[0m`);
 		}
 	});
 
 	console.log(
-		`\n\x1b[90m Tip: Use the 8-character ID to reference dumps (e.g., bb edit ${results[0]?.item.id.substring(0, 8)})\x1b[0m\n`,
+		`\n\x1b[90m Tip: Use the 8-character ID to reference dumps (e.g., bb edit ${printable(results[0]?.item.id ?? "").substring(0, 8)})\x1b[0m\n`,
 	);
 }
 
