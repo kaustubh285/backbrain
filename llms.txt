@@ -33,11 +33,10 @@
    - Tags: `-i` (ideas), `-n` (notes), `-t` (tasks), `-b` (bugs), `-l` (links), `-d` (ideas alt)
    - Options: `-m` (multiline), `--tag <custom>`
 3. **bb search [query]** - Search 2.0 with intelligent ranking
-4. **bb u** - Interactive TUI search interface
-5. **bb mcp-config** - Setup AI assistant integration
-6. **bb mcp-server** - MCP server for IDE integration
-7. **bb config** - View/update configuration
-8. **bb reset** - Complete data reset
+4. **bb mcp-config** - Setup AI assistant integration
+5. **bb mcp-server** - MCP server for IDE integration
+6. **bb config** - View/update configuration
+7. **bb reset** - Complete data reset
 
 ### Legacy Commands (Deprecated):
 - **flux dump** → Use **bb note** (backwards compatible)
@@ -67,7 +66,6 @@
 
 - **Developer Journal System:** Instant thought capture without breaking development flow
 - **Search 2.0:** Multi-signal ranking (fuzzy + recency + git context)
-- **Interactive TUI:** Real-time search with Rezi-based interface
 - **AI Integration:** MCP server for AI assistant access
 - **Git Integration:** Automatic branch detection, uncommitted changes tracking
 - **Tag System:** Built-in tags + custom tags + AI-aware tagging
@@ -78,11 +76,10 @@
 
 ## TECHNICAL ARCHITECTURE
 
-**Runtime:** Node.js (>=18.0.0), Bun
+**Runtime:** Node.js (>=20.12.0), Bun
 **Language:** TypeScript
 **CLI Framework:** Commander.js
 **Search Engine:** Fuse.js with custom ranking
-**TUI Framework:** Rezi (primary), Ink (alternative)
 **MCP Framework:** @modelcontextprotocol/sdk
 
 **Data Structure:**
@@ -205,13 +202,6 @@ bb note -b "payment flow fails on mobile Safari"
 bb search "payment mobile"  # Later retrieval
 ```
 
-### Interactive TUI:
-```bash
-bb u  # Real-time search interface
-# Type query → See results instantly
-# /exit to quit
-```
-
 ---
 
 ## PRIVACY & SECURITY
@@ -246,7 +236,6 @@ bb u  # Real-time search interface
 ### ✅ Completed (v1.1):
 - MCP Integration for AI assistants
 - Search 2.0 multi-signal ranking
-- Interactive TUI with Rezi
 - Custom tag support
 - Parent directory discovery
 - Backbrain rebrand with backwards compatibility
