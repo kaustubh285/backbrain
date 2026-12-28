@@ -1,5 +1,17 @@
 # @dev_desh/flux-cap
 
+## 1.3.0
+
+### Minor Changes
+
+- 41d06e2: Fix MCP and search, and add bb setup claude
+- 5967d23: Add `bb setup claude`: registers the MCP server and installs a hook so Claude Code records what/why/how notes automatically.
+
+### Patch Changes
+
+- 6df0d67: Search now matches word by word, so natural-language questions find notes. Relevance ranks above recency and git context. Fuse.js is no longer used.
+- 94d64cf: Notes saved by several sessions at the same time are no longer lost.
+
 ## 1.2.0
 
 ### Minor Changes
