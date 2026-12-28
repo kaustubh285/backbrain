@@ -7,6 +7,7 @@ export function getGitUncommittedChanges(config: BBConfig): boolean {
 	}
 	try {
 		const status = execSync("git status --porcelain", {
+			stdio: ["ignore", "pipe", "ignore"], // no git errors outside a repo
 			encoding: "utf8",
 			cwd: process.cwd(),
 			timeout: 1000,
@@ -26,7 +27,9 @@ export function getCurrentBranch(config: BBConfig): string | null {
 		return "";
 	}
 	try {
-		const branch = execSync("git rev-parse --abbrev-ref HEAD", {
+		// Unlike rev-parse, this also works before the first commit.
+		const branch = execSync("git branch --show-current", {
+			stdio: ["ignore", "pipe", "ignore"],
 			encoding: "utf8",
 			cwd: process.cwd(),
 			timeout: 1000,

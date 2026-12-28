@@ -23,6 +23,8 @@ It’s like commit messages + scratchpad + “what was I doing?” memory, all i
 
 ## Installation
 
+Requires Node.js 20.12 or newer, and git.
+
 Install Backbrain globally with your preferred package manager:
 
 ```bash
@@ -98,23 +100,6 @@ Search 2.0 ranks results using:
 - **Ask in plain words**: matches word by word, ignoring filler words and tolerating word endings and typos.
 - **Smart defaults**: the topic decides the order; recency, current branch and directory settle close calls.
 
-### Interactive TUI
-
-Backbrain ships with a terminal UI for fast, interactive search:
-
-![TUI Interface](https://github.com/kaustubh285/backbrain/blob/main/images/v0.10-rezi-interactive.png)
-
-- Real time search as you type.
-- Same Search 2.0 scoring as the CLI.
-- Stable, table‑based layout (no jumping as results change).
-- Visual context tags for **recent**, **same branch**, **same directory**.
-- Slash commands like `/exit` for quick quitting.
-
-```bash
-# Open interactive search
-bb u
-```
-
 ### AI assistant integration (MCP)
 
 Backbrain exposes an MCP server so tools like Cursor, Claude, and Zed can treat it as your long‑term memory:
@@ -171,7 +156,6 @@ Add it to:
 | `bb note -m` | Multiline input mode | `bb note -m` |
 | `bb search [query...]` | Search notes with smart ranking | `bb search "authentication"` |
 | `bb s [query...]` | Search alias | `bb s "auth"` |
-| `bb u` | Open interactive TUI | `bb u` |
 | `bb setup claude` | Connect Claude Code and log decisions automatically | `bb setup claude` |
 | `bb config [field] [value]` | View or update configuration | `bb config search.resultLimit 20` |
 | `bb reset` | Complete reset (deletes all data) | `bb reset` |
@@ -185,7 +169,6 @@ Add it to:
 | `flux dump` | Deprecated | Use `bb note` |
 | `flux d` | Deprecated | Use `bb note` |
 | `flux search` | Works | Use `bb search` |
-| `flux u` | Works | Use `bb u` |
 | `flux` | Works as alias | Use `bb` |
 
 ---
@@ -276,16 +259,6 @@ Backbrain stores its data in a `.bb/` directory at your project root:
 
 ![CLI Search](https://github.com/kaustubh285/backbrain/blob/main/images/v0.8-search-v2-demo.png)
 
-### Interactive TUI
-
-![TUI Interface](https://github.com/kaustubh285/backbrain/blob/main/images/v0.10-rezi-interactive.png)
-
-### TUI demo
-
-![TUI Demo](https://github.com/kaustubh285/backbrain/blob/main/images/v0.10-rezi-interactive.gif)
-
----
-
 ## Under the hood
 
 Backbrain is a personal project built incrementally over time – not generated in one shot.
@@ -294,7 +267,6 @@ Backbrain is a personal project built incrementally over time – not generated 
   - Scores each query word (exact, prefix or one typo), weighting rare words more.
   - Uses exponential decay for recency (`e^(-days/7)`).
   - Boosts matches on your current branch / working directory and when you have uncommitted changes.
-- The TUI has been built twice (Ink and then Rezi) to compare performance and ergonomics.
 
 If you care about the implementation details, the commit history tells the story best.
 
@@ -322,7 +294,6 @@ Built with:
 - **Bun** – fast JS runtime
 - **TypeScript**
 - **Commander.js** – CLI parsing
-- **Rezi** – terminal UI
 - **MCP SDK** – AI assistant integration
 
 Project structure (simplified):
@@ -349,7 +320,6 @@ src/
 ### ✅ Shipped
 
 - Search 2.0 (relevance + recency + git context)
-- Interactive TUI with real‑time search
 - MCP integration for AI assistants
 - Custom tag support (`--tag`)
 - Parent directory `.flux` discovery
@@ -380,7 +350,6 @@ If you were using the old `flux-cap` CLI:
 
 - `flux dump` / `flux d` → `bb note`
 - `flux search` → `bb search`
-- `flux u` → `bb u`
 - `flux` → `bb` (alias still works, but is deprecated)
 
 The old commands still work, but **`bb` is the recommended path going forward**.
