@@ -1,5 +1,11 @@
 # @dev_desh/flux-cap
 
+## 1.4.0
+
+### Minor Changes
+
+- f7e497c: Recall the latest project notes when a Claude Code session starts
+
 ## 1.3.1
 
 ### Patch Changes
