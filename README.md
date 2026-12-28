@@ -117,7 +117,12 @@ What this gives you:
 bb setup claude
 ```
 
-This registers the MCP server and adds a hook, so that after a turn with real changes Claude writes a short **what / why / how** note. Later sessions can then find out why something was done. It only asks where a `.bb/` directory exists. Turn it off with `bb setup claude --remove`, or for one session with `BB_DECISION_LOG=off`.
+This registers the MCP server and adds two hooks:
+
+- **Recall:** a new session starts with the five latest notes about the project, so Claude knows earlier decisions without being asked. Off for one session: `BB_RECALL=off`.
+- **Decision log:** after a turn with real changes Claude writes a short **what / why / how** note. Off for one session: `BB_DECISION_LOG=off`.
+
+Both only act where a `.bb/` directory exists. `bb setup claude --remove` removes them.
 
 ### Other tools
 
@@ -156,7 +161,7 @@ Add it to:
 | `bb note -m` | Multiline input mode | `bb note -m` |
 | `bb search [query...]` | Search notes with smart ranking | `bb search "authentication"` |
 | `bb s [query...]` | Search alias | `bb s "auth"` |
-| `bb setup claude` | Connect Claude Code and log decisions automatically | `bb setup claude` |
+| `bb setup claude` | Connect Claude Code: recall and log decisions | `bb setup claude` |
 | `bb config [field] [value]` | View or update configuration | `bb config search.resultLimit 20` |
 | `bb reset` | Complete reset (deletes all data) | `bb reset` |
 
