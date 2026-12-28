@@ -1,5 +1,11 @@
 # @dev_desh/flux-cap
 
+## 1.3.1
+
+### Patch Changes
+
+- f5a3e66: Fix first-run errors and harden the release workflow
+
 ## 1.3.0
 
 ### Minor Changes
