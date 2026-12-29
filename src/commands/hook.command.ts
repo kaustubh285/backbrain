@@ -1,5 +1,6 @@
 import fs from "fs";
 import { findBBRoot } from "../utils/lib";
+import { isTrusted } from "../utils/safety";
 
 // Claude Code "Stop" hook: after a turn with real changes or a substantial discussion, ask Claude to
 // record one short what/why/how note. No AI call here; it only reads this turn from the transcript.
@@ -53,8 +54,9 @@ No secrets, tokens or personal details, no file contents or logs, no restating t
 /** The text to hand back to Claude, or null to let it stop. */
 export function stopHookReason(input: HookInput, env: Record<string, string | undefined> = process.env): string | null {
 	if (env.BB_DECISION_LOG === "off" || input.stop_hook_active || !input.transcript_path) return null;
-	// Stay quiet where there is nowhere to save a note.
-	if (!findBBRoot(env.BACKBRAIN_DIR || input.cwd || process.cwd())) return null;
+	// Stay quiet where there is nowhere to save a note, or the folder is not the user's own.
+	const root = findBBRoot(env.BACKBRAIN_DIR || input.cwd || process.cwd());
+	if (!root || !isTrusted(root, env)) return null;
 
 	const entries: Entry[] = [];
 	for (const line of fs.readFileSync(input.transcript_path, "utf8").split("\n").slice(-4000)) {

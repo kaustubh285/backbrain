@@ -1,18 +1,27 @@
 import { execSync } from "child_process";
 import type { BrainDumpOptions, BBConfig } from "../types";
 
+const SAFE_GIT = "-c core.fsmonitor=false -c core.hooksPath=/dev/null --no-optional-locks";
+
 export function getGitUncommittedChanges(config: BBConfig): boolean {
 	if (config.privacy.hideUncommittedChanges) {
 		return false;
 	}
 	try {
-		const status = execSync("git status --porcelain", {
-			stdio: ["ignore", "pipe", "ignore"], // no git errors outside a repo
-			encoding: "utf8",
-			cwd: process.cwd(),
-			timeout: 1000,
-		}).trim();
-		return status.length > 0;
+		// Not "git status": it can run programs named in the folder's git config or attributes.
+		const git = (args: string) =>
+			execSync(`git ${SAFE_GIT} ${args}`, {
+				stdio: ["ignore", "pipe", "ignore"],
+				encoding: "utf8",
+				cwd: process.cwd(),
+				timeout: 1000,
+			}).trim();
+		if (git("ls-files --others --exclude-standard --directory --no-empty-directory")) return true;
+		try {
+			return git("diff-index --name-only --ignore-submodules HEAD --") !== "";
+		} catch {
+			return git("ls-files --cached") !== ""; // no commit yet
+		}
 	} catch (error) {
 		return false;
 	}
@@ -28,7 +37,7 @@ export function getCurrentBranch(config: BBConfig): string | null {
 	}
 	try {
 		// Unlike rev-parse, this also works before the first commit.
-		const branch = execSync("git branch --show-current", {
+		const branch = execSync(`git ${SAFE_GIT} branch --show-current`, {
 			stdio: ["ignore", "pipe", "ignore"],
 			encoding: "utf8",
 			cwd: process.cwd(),

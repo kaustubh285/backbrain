@@ -28,7 +28,7 @@
 
 ### Primary Commands:
 
-1. **bb init** - Initialize with privacy setup
+1. **bb setup** - Create the notes folder and connect Claude Code
 2. **bb note [message] [options]** - Capture notes with git context
    - Tags: `-i` (ideas), `-n` (notes), `-t` (tasks), `-b` (bugs), `-l` (links), `-d` (ideas alt)
    - Options: `-m` (multiline), `--tag <custom>`

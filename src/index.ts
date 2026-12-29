@@ -2,33 +2,37 @@
 import { Command } from "commander";
 import packageJson from "../package.json";
 import { configCommand } from "./commands/config.command";
-import { brainDumpAddCommand, handleBrainDump } from "./commands/dump.command";
-import { helpOption } from "./commands/flux.option";
 import { claudeStopHookCommand } from "./commands/hook.command";
 import { claudeSessionStartHookCommand } from "./commands/recall.command";
-import { setupClaudeCommand } from "./commands/setup.command";
+import { handleBrainDump } from "./commands/dump.command";
+import { setupCommand } from "./commands/setup.command";
 import { initBBCommand, resetBBCommand } from "./commands/init.command";
 import { searchBrainDumpCommand } from "./commands/search.command";
-import { getBBPath } from "./utils";
-import { searchV2Command } from "./commands/search.v2.command";
-import { tuiCommandRezi } from "./commands/ui.command";
 import { mcpServerCommand, mcpSetupCommand } from "./mcp-config";
 const program = new Command();
 
 program
 	.name(`bb`)
 	.description("Backbrain: keep a running memory of your work, searchable from the CLI and readable by your AI")
-	.version(packageJson.version);
+	.version(packageJson.version)
+	.helpCommand(false);
+
+// The three commands people need. Everything else is hidden and listed by `bb help --all`.
+program
+	.command("setup [tool]")
+	.description("Get started: create the notes folder and connect Claude Code")
+	.option("--remove", "Turn off automatic recall and the decision log")
+	.action(setupCommand);
 
 program
-	.command("i")
+	.command("i", { hidden: true })
 	.alias("init")
 	.option("-y, --yes", "Accept all default options for initialization")
 	.description("Initialize BackBrain in the current repository")
 	.action(initBBCommand);
 
 program
-	.command("reset")
+	.command("reset", { hidden: true })
 	.description("Resets BackBrain in the current repository")
 	.action(resetBBCommand);
 
@@ -45,16 +49,14 @@ program
 	.option("-l, --links", "Tag as link")
 	.option("-a, --ai", "AI-generated note")
 	.option("--tag [custom]", "Add custom tag")
-	.description(
-		"Add a note with a message. Use --multiline for multi-line input.",
-	)
+	.description("Save a note")
 	.action(async (message, options) => {
 		await handleBrainDump(message, options);
 	});
 
 // Legacy alias for backwards compatibility (deprecated)
 program
-	.command("d [message...]")
+	.command("d [message...]", { hidden: true })
 	.alias("dump")
 	.option("-m, --multiline", "Enable multiline input mode")
 	.option("-n, --notes", "Tag as note")
@@ -76,18 +78,14 @@ program
 	.command("search [query...]")
 	.alias("s")
 	.option("--ai", "Output in AI-optimized format for MCP server")
-	.description(
-		"Search notes with smart ranking. Examples:\n" +
-		"  bb search auth     # Find auth-related notes\n" +
-		"  bb s payment       # Search payment notes"
-	)
+	.description("Search your notes in plain words")
 	.action((query?: string[], options?: { ai?: boolean }) => {
 		searchBrainDumpCommand(query ? query : [""], false, undefined, null, options?.ai || false);
 	});
 
 // .alias("cfg")
 program
-	.command("config [data...]")
+	.command("config [data...]", { hidden: true })
 	.description(
 		"Update configuration fields. Example: bb config search.limit 10",
 	)
@@ -95,34 +93,40 @@ program
 
 
 program
-	.command("mcp-config")
+	.command("mcp-config", { hidden: true })
 	.description("Help configure MCP server for Backbrain")
 	.action(async () => {
 		await mcpSetupCommand();
 	});
 
 program
-	.command("mcp-server")
+	.command("mcp-server", { hidden: true })
 	.description("Start MCP server (used internally by IDEs)")
 	.action(async () => {
 		mcpServerCommand();
 	});
 
-program
-	.command("u")
-	.alias("ui")
-	.description("Open interactive search TUI built using rezi")
-	.action(tuiCommandRezi);
-
-const setup = program.command("setup").description("Connect Backbrain to an AI assistant");
-setup
-	.command("claude")
-	.description("Claude Code: register the MCP server, recall notes and log decisions automatically")
-	.option("--remove", "Turn the automatic hooks off again")
-	.action(setupClaudeCommand);
-
-const hook = program.command("hook").description("Hooks run by AI assistants (used internally)");
+const hook = program.command("hook", { hidden: true }).description("Hooks run by AI assistants (used internally)");
 hook.command("claude-stop").action(claudeStopHookCommand);
 hook.command("claude-session-start").action(claudeSessionStartHookCommand);
+
+program
+	.command("help [command]", { hidden: true })
+	.option("--all", "List every command")
+	.action((name?: string, options?: { all?: boolean }) => {
+		const found = program.commands.find((c) => c.name() === name || c.aliases().includes(name ?? ""));
+		if (found) return found.help();
+		program.outputHelp();
+		if (options?.all) {
+			console.log(`
+More commands:
+  init                 Create the notes folder, choosing what git details to record
+  config [key value]   Show or change settings
+  reset                Delete all notes
+  mcp-config           Settings for other AI tools`);
+		}
+	});
+
+program.addHelpText("after", "\nMore commands: bb help --all");
 
 program.parse(process.argv);

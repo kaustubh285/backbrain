@@ -4,6 +4,7 @@ import os from "os";
 import path from "path";
 import { stopHookReason } from "../src/commands/hook.command";
 import { withBackbrain } from "../src/commands/setup.command";
+import { setTrust } from "../src/utils/safety";
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "bb-test-"));
 fs.mkdirSync(path.join(tmp, ".bb"));
@@ -17,7 +18,9 @@ const uses = (...names: string[]) => ({
 const run = (entries: object[], extra = {}, env = {}) => {
 	const transcript = path.join(tmp, "t.jsonl");
 	fs.writeFileSync(transcript, entries.map((e) => JSON.stringify(e)).join("\n"));
-	return stopHookReason({ transcript_path: transcript, cwd: tmp, ...extra }, env);
+	const config = { BB_CONFIG_DIR: path.join(tmp, "config") };
+	setTrust(tmp, true, config);
+	return stopHookReason({ transcript_path: transcript, cwd: tmp, ...extra }, { ...config, ...env });
 };
 
 describe("stop hook", () => {

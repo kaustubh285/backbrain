@@ -1,5 +1,6 @@
 import fs from "fs";
 import inquirer from "inquirer";
+import path from "path";
 import { createIfNotExists, getBBPath } from "../utils/";
 import {
 	BB_DUMP_PATH,
@@ -8,66 +9,41 @@ import {
 	BB_FOLDER_PATH,
 	BB_SESSION_PATH,
 } from "../utils/constants";
+import type { BBConfig } from "../types";
+import { isTrusted, protectMemory, setTrust } from "../utils/safety";
+
+type Privacy = BBConfig["privacy"];
+
+/** Create .bb in the current directory, or fill in what is missing. A new one is trusted. */
+export async function createMemory(privacy: Privacy = BB_DEFAULT_CONFIG.privacy) {
+	// A .bb that was already here may have come with the project: creating does not vouch for it.
+	const isNew = !fs.existsSync(BB_FOLDER_PATH);
+	await createIfNotExists(BB_FOLDER_PATH, "directory");
+	await createIfNotExists(BB_DUMP_PATH, "directory");
+	await createIfNotExists(BB_SESSION_PATH, "directory");
+	await createIfNotExists(BB_CONFIG_PATH, "file", JSON.stringify({ ...BB_DEFAULT_CONFIG, privacy }, null, 4));
+	protectMemory(process.cwd());
+	if (isNew) setTrust(process.cwd(), true);
+}
+
+async function askPrivacy(): Promise<Privacy> {
+	const ask = (name: string, message: string) => ({ type: "confirm" as const, name, message, default: true });
+	const answers = await inquirer.prompt([
+		ask("dir", "Include your current working directory in logs?"),
+		ask("branch", "Include your git branch name in logs?"),
+		ask("uncommitted", "Include uncommitted git changes in logs?"),
+	]);
+	return {
+		hideWorkingDir: !answers.dir,
+		hideBranchName: !answers.branch,
+		hideUncommittedChanges: !answers.uncommitted,
+	};
+}
 
 export async function initBBCommand(options: { yes?: boolean }) {
-
-	// CRITICAL SECTION
 	try {
-		// Check if .bb folder exists
-		await createIfNotExists(BB_FOLDER_PATH, "directory");
-		await createIfNotExists(BB_DUMP_PATH, "directory");
-		await createIfNotExists(BB_SESSION_PATH, "directory");
-
-		// Check if config.json exists
-		const config = BB_DEFAULT_CONFIG;
-		let answers: {
-			includeWorkingDir: any;
-			includeBranch: any;
-			includeUncommitted: any;
-		};
-		if (options.yes) {
-			console.log("Accepting all default options for initialization...");
-			answers = {
-				includeWorkingDir: true,
-				includeBranch: true,
-				includeUncommitted: true,
-			};
-		} else {
-			answers = await inquirer.prompt([
-				{
-					type: "confirm",
-					name: "includeWorkingDir",
-					message: "Include your current working directory in logs?",
-					default: true,
-				},
-				{
-					type: "confirm",
-					name: "includeBranch",
-					message: "Include your git branch name in logs?",
-					default: true,
-				},
-				{
-					type: "confirm",
-					name: "includeUncommitted",
-					message: "Include uncommitted git changes in logs?",
-					default: true,
-				},
-			]);
-		}
-
-		config.privacy.hideWorkingDir = !answers.includeWorkingDir;
-		config.privacy.hideBranchName = !answers.includeBranch;
-		config.privacy.hideUncommittedChanges = !answers.includeUncommitted;
-
-		await createIfNotExists(
-			BB_CONFIG_PATH,
-			"file",
-			JSON.stringify(config, null, 4),
-		);
-
-		console.log(
-			"If you want to customize your configuration, you can edit the config.json file located in the .flux directory.",
-		);
+		await createMemory(options.yes ? undefined : await askPrivacy());
+		if (!isTrusted(process.cwd())) console.log("This folder already had notes. If they are yours, run 'bb setup'.");
 	} catch (error) {
 		console.error("Error during initialization:", error);
 		process.exit(1);
@@ -125,6 +101,7 @@ export const resetBBCommand = async () => {
 	try {
 		if (fs.existsSync(bbPath)) {
 			fs.rmSync(bbPath, { recursive: true, force: true });
+			setTrust(path.dirname(path.resolve(bbPath)), false);
 			console.log("Removed .bb directory and all its contents.");
 		} else {
 			console.log("Backbrain is not initialized in this repository.");

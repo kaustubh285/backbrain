@@ -17,49 +17,38 @@ Needs Node.js 20.12 or newer, and git.
 ```bash
 npm install -g backbrain   # or: bun add -g backbrain
 cd your-project            # or a folder that holds all your projects
-bb init
-bb setup claude
+bb setup
 ```
 
 Restart Claude Code and work as usual.
 
-## What `bb setup claude` does
+## What `bb setup` does
 
-- Registers Backbrain as an MCP server, so Claude can search and add notes.
+- Creates `.bb/` here for your notes, if there isn't one. If it already has notes, it asks whether they are yours.
+- Registers Backbrain with Claude Code, so Claude can search and add notes.
 - **Recall:** a new session starts with the five latest notes about the project.
 - **Decision log:** after a turn with real changes, Claude writes a what / why / how note.
-
-Both hooks only act where a `.bb/` directory exists.
 
 | To | Do this |
 |---|---|
 | Turn recall off for a session | `BB_RECALL=off claude` |
 | Turn the decision log off for a session | `BB_DECISION_LOG=off claude` |
-| Remove both hooks | `bb setup claude --remove` |
+| Turn both off | `bb setup --remove` |
 
 ## Use it yourself
 
 ```bash
-bb note -d "move auth to passkeys"        # an idea
-bb note -b "payment form fails on Safari" # a bug
-bb s why did we drop redis                # ask in plain words
+bb note "move auth to passkeys"   # save a note
+bb s why did we drop redis        # search in plain words
 ```
 
-| Command | What it does |
-|---|---|
-| `bb init` | Create `.bb/` here and choose which git details to record |
-| `bb note <message>` | Save a note. Tags: `-n` note, `-d` idea, `-t` task, `-b` bug, `-l` link, `-i` important, `--tag <name>` |
-| `bb note -m` | Write a longer note in your editor |
-| `bb s <question>` | Search. The topic counts most; recency, branch and folder settle close calls |
-| `bb config` | Show or change settings |
-| `bb setup claude` | Connect Claude Code |
-| `bb reset` | Delete all notes and sessions |
+`bb note` takes tags (`-d` idea, `-b` bug, `-t` task) and `-m` for longer notes. `bb help --all` lists the other commands, such as settings and reset.
 
 ## Where your notes live
 
-In `.bb/dumps/`, one JSON file per month. There is no server or account, and `bb init` adds `.bb/` to `.gitignore` in a git repository.
+In `.bb/dumps/`, one JSON file per month. There is no server or account. `.bb/` is readable only by you and ignored by git; to commit your notes, empty `.bb/.gitignore`.
 
-Backbrain itself sends nothing anywhere. Notes that an AI assistant recalls or searches become part of its conversation, and so go to that assistant's provider. Because recall reads any `.bb/` it finds, be careful with one that came with someone else's repository.
+Backbrain itself sends nothing anywhere. Notes that an AI assistant recalls or searches become part of its conversation, and so go to that assistant's provider. Only trust a folder whose notes you, or people you trust, wrote.
 
 ## Other AI tools
 
