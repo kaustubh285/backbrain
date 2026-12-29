@@ -1,5 +1,11 @@
 # @dev_desh/flux-cap
 
+## 1.5.0
+
+### Minor Changes
+
+- d066a45: One-command setup and safer note handling
+
 ## 1.4.1
 
 ### Patch Changes
