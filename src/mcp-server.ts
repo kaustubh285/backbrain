@@ -159,20 +159,7 @@ server.registerTool(
 	"search_notes",
 	{
 		title: "Search Notes with Intelligent Ranking",
-		description: `Search user's notes with AI-powered ranking (relevance + recency + git context).
-
-			WHEN TO USE:
-			• User asks about past work: "What was I working on with auth?"
-			• User needs context: "What bugs did I find in the payment system?"
-			• User seems stuck: "I'm having trouble with React hooks" → search "react hooks"
-			• Before suggesting new notes: Always search first to provide context
-
-			SEARCH STRATEGY:
-			• Use specific keywords from user's conversation
-			• Try broader terms if specific search returns nothing
-			• Empty query returns recent notes (good for "what was I doing lately")
-
-			OUTPUT: Returns ranked results with git context, timestamps, and relevance scores.`,
+		description: "Search the user's notes about past work and decisions, in plain words. An empty query returns recent notes.",
 
 		inputSchema: z.object({
 			query: z.string().optional().describe("Search keywords extracted from user conversation (leave empty for recent activity)"),
@@ -218,27 +205,7 @@ server.registerTool(
 	"add_note",
 	{
 		title: "Capture Note with Smart Tagging",
-		description: `Capture a note with appropriate tags based on content type.
-
-		Every note added here is also tagged "ai", so the user can tell them apart.
-
-		AVAILABLE TAGS & WHEN TO USE:
-		• ideas: Creative thoughts, feature suggestions, "what if we...", brainstorming
-		• notes: Meeting notes, reminders, general information, documentation
-		• tasks: TODOs, action items, "need to do", work assignments
-		• bugs: Issues, errors, problems, "this is broken", debugging notes
-		• links: URLs, references, resources, documentation links
-		• important: Things the user must not lose sight of
-		• customTag: Your own tag like "meeting", "review", "research"
-
-		SMART TAGGING EXAMPLES:
-		• "I need to refactor the auth module" → tasks
-		• "Found a bug in payment processing" → bugs
-		• "Idea: add dark mode toggle" → ideas
-		• "Meeting notes from standup" → notes
-		• "Check this documentation: https://..." → links
-
-		Multi-line messages are fine: put the line breaks in the message.`,
+		description: "Save a short note about a decision, change, bug or idea. Aim for under 400 characters.",
 
 		inputSchema: z.object({
 			message: z.string().describe("The note content to capture"),
@@ -287,11 +254,12 @@ server.registerTool(
 			const output = runBB(args, project.cwd, 15000);
 			const tagLabel = `[${["ai", tag, sanitizedCustomTag].filter(Boolean).join(", ")}]`;
 
+			// The model wrote the note, so don't echo it back. Keep anything else the CLI said.
+			const extra = output
+				.split("\n")
+				.filter((line) => line.trim() && !/^\s*(Creating note|Note saved:)/.test(line));
 			return {
-				content: [{
-					type: "text",
-					text: `📝 Note captured ${tagLabel} in ${bbDir}\n${output || `"${message.slice(0, 80)}${message.length > 80 ? '...' : ''}"`}`
-				}]
+				content: [{ type: "text", text: [`Note saved ${tagLabel} in ${bbDir}`, ...extra].join("\n") }]
 			};
 		} catch (error) {
 			return {
@@ -322,17 +290,10 @@ server.registerTool(
 		try {
 			const output = runBB(["s", "--ai"], project.cwd);
 
-			// The CLI prints a JSON block after "## AI_OUTPUT"; trim its results to `limit`.
-			if (limit && output.includes("## AI_OUTPUT")) {
-				try {
-					const begin = output.indexOf("{", output.indexOf("## AI_OUTPUT"));
-					const stop = output.indexOf("## AI_OUTPUT_END");
-					const data = JSON.parse(output.slice(begin, stop === -1 ? undefined : stop));
-					if (Array.isArray(data.results)) data.results = data.results.slice(0, limit);
-					return { content: [{ type: "text", text: JSON.stringify(data, null, 2) }] };
-				} catch {
-					// fall through to the untrimmed output
-				}
+			// The CLI prints one "- date ..." line per note.
+			if (limit && output) {
+				const notes = output.split("\n").filter((line) => line.startsWith("- "));
+				return { content: [{ type: "text", text: notes.slice(0, limit).join("\n") }] };
 			}
 
 			return {

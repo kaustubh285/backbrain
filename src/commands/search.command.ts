@@ -1,4 +1,6 @@
 import fs from "fs";
+import path from "path";
+import { printable } from "../utils/safety";
 import type { BrainDump } from "../types";
 import {
 	displaySearchResults,
@@ -19,7 +21,7 @@ export async function searchBrainDumpCommand(
 	specificListOfFiles: string[] | null = null,
 	aiMode: boolean = false
 ) {
-	if (!returnResults) console.log("Searching all notes...");
+	if (!returnResults && !aiMode) console.log("Searching all notes...");
 	const bbPath = await getBBPath();
 	const config = await getConfigFile(bbPath);
 	const combinedQuery = query.join(" ").trim();
@@ -74,7 +76,7 @@ export async function searchBrainDumpCommand(
 	if (returnResults) {
 		return limitedResults;
 	}
-	if (deduplicatedResults.length > limitedResults.length) {
+	if (!aiMode && deduplicatedResults.length > limitedResults.length) {
 		console.log(
 			`\n(Showing ${limitedResults.length} of ${deduplicatedResults.length} results)`,
 		);
@@ -82,30 +84,13 @@ export async function searchBrainDumpCommand(
 
 	if (aiMode) {
 
-		// TODO : CHECK TOON FORMAT FOR TOKEN OPTIMIZATION
-		const aiOutput = {
-			query: combinedQuery || "recent",
-			total_results: limitedResults.length,
-			results: limitedResults.slice(0, searchResultLimit || 10).map((result, index) => ({
-				rank: index + 1,
-				id: result.item.id.slice(0, 8),
-				message: result.item.message,
-				timestamp: result.item.timestamp,
-				tags: result.item.tags?.join(", ") || "",
-				branch: result.item.branch,
-				working_dir: result.item.workingDir,
-				score: result.scores?.final || 0,
-				individual_scores: result.scores ? {
-					fuzzy_match: result.scores.fuzzyMatch,
-					recency: result.scores.recency,
-					git_context: result.scores.gitContext
-				} : null
-			}))
-		};
-
-		console.log("## AI_OUTPUT");
-		console.log(JSON.stringify(aiOutput, null, 2));
-		console.log("## AI_OUTPUT_END");
+		// One line per note: this is read by a model, so every extra field costs tokens.
+		for (const { item } of limitedResults) {
+			const tags = item.tags?.filter((t) => t !== "ai").join(",") || "";
+			const folder = item.workingDir ? ` ${path.basename(item.workingDir)}` : "";
+			const message = item.message.replace(/\s*\n\s*/g, " ");
+			console.log(printable(`- ${item.timestamp.slice(0, 10)}${folder} [${tags}]: ${message}`));
+		}
 	} else {
 		displaySearchResults(limitedResults, combinedQuery || undefined);
 	}

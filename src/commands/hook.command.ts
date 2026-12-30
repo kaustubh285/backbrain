@@ -39,17 +39,13 @@ export function turnStats(entries: Entry[]) {
 }
 
 const prompt = (s: ReturnType<typeof turnStats>) =>
-	`Decision log (Backbrain): this turn had ${s.edits} file edit(s), ${s.commands} command(s), ${s.chars} chars of discussion.
-If it produced a decision, implementation or change a future session would need to understand, call the
-backbrain add_note tool ONCE, then stop. Otherwise just stop; do not mention this check.
-
-add_note: projectPath = the project directory you worked in; tag = tasks (implementation/change),
-ideas (design choice not yet built), bugs (bug found/fixed) or notes (decision/discussion); customTag = short
-topic. Message, max ~700 chars, exactly:
-WHAT: <what was decided or changed, naming files, services, commands>
-WHY: <the reason, constraint or user preference behind it; alternatives rejected and why>
-HOW: <the approach in one or two lines; where to look>
-No secrets, tokens or personal details, no file contents or logs, no restating the conversation. If an earlier note covers it, only add what is new.`;
+	`Backbrain decision log: ${s.edits} file edit(s), ${s.commands} command(s) this turn. If it made a decision or change a later
+session needs, call backbrain add_note once (projectPath = project folder), else just stop without mentioning this.
+Under 400 characters, plain and specific:
+WHAT: <decision or change>
+WHY: <reason or constraint>
+HOW: <only if the code would not show it>
+No secrets or personal details. Skip what an earlier note covers.`;
 
 /** The text to hand back to Claude, or null to let it stop. */
 export function stopHookReason(input: HookInput, env: Record<string, string | undefined> = process.env): string | null {
